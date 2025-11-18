@@ -9,6 +9,21 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Status lifecycle of a meme
+enum MemeStatus {
+  DRAFT      // Being defined, not yet tracked
+  ACTIVE     // Actively being tracked
+  ARCHIVED   // Historical tracking stopped
+  SUNSET     // Deprecated, will be removed
+}
+
+// Visibility control
+enum MemeVisibility {
+  PUBLIC     // Visible to all
+  PRIVATE    // Only visible to creator
+  COMMUNITY  // Visible within specific communities
+}
+
 // Represents a tracked meme concept
 model MemeDefinition {
   id                  String               @id @default(cuid())
@@ -16,32 +31,48 @@ model MemeDefinition {
   phrase              String               // Core phrase or concept
   descriptionMarkdown String?              // Rich description
   seedTs              DateTime             @default(now()) // When we started tracking it
+  status              MemeStatus           @default(ACTIVE)
+  visibility          MemeVisibility       @default(PUBLIC)
+  creatorId           String?              // Who defined this meme
+  communityScope      String?              // If community-scoped
+  culturalContext     String?              // Brief context (e.g., "crypto greeting", "dev culture")
+  sentimentHint       String?              // "positive", "neutral", "negative", "ironic"
   metaJson            Json?                // Additional metadata
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
   occurrences         MemeOccurrence[]
   metrics             MemeMetricSnapshot[]
+  tagAssignments      TagAssignment[]
+  collectionMemes     CollectionMeme[]
+  parentRelations     MemeRelationship[]   @relation("ParentMeme")
+  childRelations      MemeRelationship[]   @relation("ChildMeme")
 
   @@index([key])
   @@index([seedTs])
+  @@index([status])
+  @@index([creatorId])
 }
 
 // Each time a meme appears in the wild
 model MemeOccurrence {
   id          String   @id @default(cuid())
   memeId      String
+  userId      String?  // User who used this meme
   communityId String?  // Optional: which community/channel
   sourceType  String   // 'chat' | 'post' | 'video' | 'other'
   sourceRef   String?  // URL or reference to the source
   ts          DateTime @default(now()) // When it occurred
   variantText String   // The actual text variant used
+  sentiment   String?  // Detected or annotated sentiment
   metaJson    Json?    // Additional context (author, reactions, etc.)
   createdAt   DateTime @default(now())
 
   meme        MemeDefinition @relation(fields: [memeId], references: [id], onDelete: Cascade)
+  user        UserProfile?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([memeId, ts])
+  @@index([userId, ts])
   @@index([communityId, ts])
   @@index([sourceType])
 }
@@ -61,4 +92,145 @@ model MemeMetricSnapshot {
 
   @@index([memeId, takenAt])
   @@index([takenAt])
+}
+
+// User profiles for tracking individual adoption patterns
+model UserProfile {
+  id              String    @id @default(cuid())
+  externalId      String?   @unique // External system user ID
+  username        String?
+  displayName     String?
+  joinedAt        DateTime  @default(now())
+  influenceScore  Float     @default(0) // Calculated influence metric
+  metaJson        Json?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  occurrences     MemeOccurrence[]
+  collections     MemeCollection[]
+
+  @@index([externalId])
+  @@index([influenceScore])
+}
+
+// Categorization tags for memes
+model MemeTag {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  color       String?  // Hex color for UI
+  metaJson    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments TagAssignment[]
+
+  @@index([slug])
+}
+
+// Many-to-many: memes and tags
+model TagAssignment {
+  id        String   @id @default(cuid())
+  memeId    String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  meme      MemeDefinition @relation(fields: [memeId], references: [id], onDelete: Cascade)
+  tag       MemeTag        @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([memeId, tagId])
+  @@index([tagId])
+}
+
+// Curated collections of related memes
+model MemeCollection {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  creatorId   String?
+  visibility  MemeVisibility @default(PUBLIC)
+  metaJson    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creator     UserProfile?    @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  memes       CollectionMeme[]
+
+  @@index([slug])
+  @@index([creatorId])
+}
+
+// Many-to-many: collections and memes
+model CollectionMeme {
+  id           String   @id @default(cuid())
+  collectionId String
+  memeId       String
+  order        Int      @default(0)
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  collection   MemeCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  meme         MemeDefinition @relation(fields: [memeId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, memeId])
+  @@index([memeId])
+}
+
+// Relationship types between memes
+enum RelationshipType {
+  EVOLVED_FROM    // Child evolved from parent
+  VARIANT_OF      // Child is variant of parent
+  INSPIRED_BY     // Child inspired by parent
+  REPLACED_BY     // Parent replaced by child
+  RELATED_TO      // Generic relation
+}
+
+// Track evolution and relationships between memes
+model MemeRelationship {
+  id          String           @id @default(cuid())
+  parentId    String
+  childId     String
+  type        RelationshipType
+  description String?
+  strength    Float            @default(1.0) // 0-1, how strong the relationship is
+  createdAt   DateTime         @default(now())
+
+  parent      MemeDefinition   @relation("ParentMeme", fields: [parentId], references: [id], onDelete: Cascade)
+  child       MemeDefinition   @relation("ChildMeme", fields: [childId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, childId, type])
+  @@index([childId])
+  @@index([type])
+}
+
+// Track export jobs for async data export
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ExportFormat {
+  CSV
+  JSON
+  PARQUET
+}
+
+model ExportJob {
+  id          String       @id @default(cuid())
+  format      ExportFormat
+  status      ExportStatus @default(PENDING)
+  filters     Json?        // Export filters/parameters
+  fileUrl     String?      // S3/storage URL when complete
+  errorMsg    String?
+  rowCount    Int?
+  requestedBy String?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+
+  @@index([status])
+  @@index([createdAt])
 }

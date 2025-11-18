@@ -2,88 +2,155 @@
 
 > サロン内でどんなフレーズや概念が「ミーム」として広がっているかを解析するシグナル伝播ラボ。
 
-A sophisticated analytics platform for tracking how phrases, concepts, and cultural signals propagate through text-based communities. Built to measure adoption patterns, mutation rates, and fade-out cycles of community memes.
+A production-ready, extensible analytics platform for tracking how phrases, concepts, and cultural signals propagate through text-based communities. Built to measure adoption patterns, mutation rates, fade-out cycles, and the evolution of community language.
+
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-18+-green)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## 🎯 Purpose
 
-This lab helps you understand **what resonates** with your community by tracking:
+This lab helps you understand **what truly resonates** with your community by tracking:
 
-- **Adoption**: How quickly new phrases catch on
-- **Mutation**: How language evolves and adapts across contexts
+- **Adoption**: How quickly new phrases catch on across different user segments
+- **Mutation**: How language evolves and adapts across contexts and communities
 - **Fade-out**: When and why certain expressions lose momentum
 - **Diversity**: How creatively members use shared language
+- **Evolution**: How memes spawn variants and build cultural lineages
+- **Influence**: Which users drive meme adoption and spread
+
+## ✨ Key Features
+
+### Core Analytics
+- 📊 **Real-time occurrence tracking** - Log every usage with context
+- 📈 **Comprehensive metrics** - Diversity, adoption, spread, growth rates
+- 🔄 **Historical snapshots** - Track trends over time
+- 🔥 **Trending detection** - Identify viral patterns early
+- 👥 **User influence tracking** - Measure individual impact
+
+### Organization & Discovery
+- 🏷️ **Tag system** - Categorize memes (greeting, enthusiasm, irony, etc.)
+- 📚 **Collections** - Curate thematic groupings
+- 🌳 **Relationship tracking** - Map meme evolution trees
+- 🔍 **Advanced filtering** - Query by community, time, source, user
+
+### Extensibility
+- 🔌 **Plugin system** - Custom adapters for notifications, exports, sources
+- 📡 **Event bus** - Subscribe to domain events
+- 🔔 **Webhook support** - Real-time notifications
+- 📤 **Export adapters** - CSV, JSON, Parquet, cloud storage
+- 🤖 **External integrations** - Discord, Slack, and custom sources
+
+### Developer Experience
+- 🛠️ **CLI tool** - `npm run cli` for admin tasks
+- 🧪 **Comprehensive tests** - 50+ tests with Vitest
+- 📝 **Structured logging** - Contextual, filterable logs
+- 📊 **Metrics instrumentation** - Built-in performance tracking
+- 🐳 **Docker ready** - Full docker-compose setup
 
 ## 🏗️ Architecture
 
 ```
-┌─────────────────┐
-│   Next.js UI    │  ← Visual analytics & timelines
-│   (Port 3001)   │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Fastify API    │  ← REST endpoints
-│   (Port 3000)   │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│   PostgreSQL    │  ← Prisma ORM
-│   (Port 5432)   │
-└─────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│                     Client Layer                            │
+│  Next.js UI • Discord Bot • Slack App • CLI • Webhooks     │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+┌────────────────────────▼────────────────────────────────────┐
+│                      API Layer (Fastify)                    │
+│  ┌──────┬──────┬──────┬──────┬──────┬──────┬──────┐        │
+│  │Memes │Occur │Metric│Colls │Tags  │Rels  │Users │        │
+│  └──────┴──────┴──────┴──────┴──────┴──────┴──────┘        │
+│  Middleware: Logging • Metrics • Error Handling • CORS     │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+┌────────────────────────▼────────────────────────────────────┐
+│                    Domain Layer                             │
+│  Events • Adapters • Business Logic • Validation           │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+┌────────────────────────▼────────────────────────────────────┐
+│                 Data Layer (Prisma + PostgreSQL)            │
+│  11 tables • Relations • Indexes • JSONB metadata          │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 **Tech Stack:**
 - Backend: Node.js + Fastify + TypeScript
 - Database: PostgreSQL + Prisma ORM
 - Frontend: Next.js 14 + React + Tailwind CSS
-- Testing: Vitest
+- Testing: Vitest + Integration Tests
+- Observability: Structured Logging + Metrics
 - Deployment: Docker + Docker Compose
 
 ## 📊 Domain Model
 
-### MemeDefinition
-The tracked phrase/concept.
+### Core Entities
+
+**MemeDefinition** - The tracked phrase/concept
 ```typescript
 {
-  id: string
-  key: string              // URL-friendly identifier
-  phrase: string           // Core phrase
-  descriptionMarkdown: string
-  seedTs: DateTime         // When tracking started
-  metaJson: object         // Additional metadata
+  id, key, phrase, descriptionMarkdown,
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' | 'SUNSET',
+  visibility: 'PUBLIC' | 'PRIVATE' | 'COMMUNITY',
+  culturalContext, sentimentHint,
+  creatorId, seedTs, metaJson
 }
 ```
 
-### MemeOccurrence
-Each time a meme appears in the wild.
+**MemeOccurrence** - Each usage instance
 ```typescript
 {
-  id: string
-  memeId: string
-  communityId: string      // Channel/community identifier
-  sourceType: 'chat' | 'post' | 'video' | 'other'
-  sourceRef: string        // URL or reference
-  ts: DateTime
-  variantText: string      // The actual usage
-  metaJson: object         // Context (author, reactions, etc.)
+  id, memeId, userId, communityId,
+  sourceType: 'chat' | 'post' | 'video' | 'other',
+  sourceRef, ts, variantText, sentiment, metaJson
 }
 ```
 
-### MemeMetricSnapshot
-Periodic metric snapshots.
+**MemeMetricSnapshot** - Point-in-time analytics
 ```typescript
 {
-  id: string
-  memeId: string
-  takenAt: DateTime
-  totalOccurrences: number
-  activeMembersCount: number
-  diversityScore: number   // 0-1, unique variants / total
-  metaJson: object
+  id, memeId, takenAt,
+  totalOccurrences, activeMembersCount,
+  diversityScore, metaJson (growthRate, etc.)
 }
 ```
+
+### Extended Entities
+
+**UserProfile** - User adoption tracking
+```typescript
+{
+  id, externalId, username, displayName,
+  influenceScore, joinedAt, metaJson
+}
+```
+
+**MemeTag** - Categorization
+```typescript
+{
+  id, name, slug, description, color
+}
+```
+
+**MemeCollection** - Curated groupings
+```typescript
+{
+  id, name, slug, description,
+  creatorId, visibility, memes[]
+}
+```
+
+**MemeRelationship** - Evolution tracking
+```typescript
+{
+  id, parentId, childId,
+  type: 'EVOLVED_FROM' | 'VARIANT_OF' | 'INSPIRED_BY' | 'REPLACED_BY',
+  description, strength
+}
+```
+
+See `docs/ARCHITECTURE.md` for complete domain model and relationships.
 
 ## 🚀 Quick Start
 
@@ -101,7 +168,7 @@ cd meme-signal-propagation-lab
 # Install backend dependencies
 npm install
 
-# Install frontend dependencies
+# Install frontend dependencies (optional)
 cd web && npm install && cd ..
 ```
 
@@ -111,10 +178,13 @@ cd web && npm install && cd ..
 # Start PostgreSQL
 docker-compose up -d postgres
 
-# Run migrations
+# Generate Prisma client
+npm run db:generate
+
+# Push schema to database
 npm run db:push
 
-# Seed sample data
+# Seed comprehensive demo data (users, memes, tags, collections, scenarios)
 npm run db:seed
 ```
 
@@ -124,233 +194,352 @@ npm run db:seed
 # Terminal 1: Start API server
 npm run dev
 
-# Terminal 2: Start web UI
+# Terminal 2: Start web UI (optional)
 cd web && npm run dev
 ```
 
 Visit:
 - **API**: http://localhost:3000
+- **Health**: http://localhost:3000/health
+- **Metrics**: http://localhost:3000/metrics
 - **Web UI**: http://localhost:3001
 
 ## 📚 API Endpoints
 
 ### Meme Definitions
-
-```bash
-# Create a meme
-POST /api/memes
-{
-  "key": "lets-go",
-  "phrase": "Let's go!",
-  "descriptionMarkdown": "Expression of enthusiasm"
-}
-
-# Get all memes
-GET /api/memes
-
-# Get meme by key
-GET /api/memes/key/:key
-
-# Update meme
-PATCH /api/memes/:id
-
-# Delete meme
-DELETE /api/memes/:id
+```http
+POST   /api/memes                    # Create meme
+GET    /api/memes                    # List all memes
+GET    /api/memes/:id                # Get by ID
+GET    /api/memes/key/:key           # Get by key
+PATCH  /api/memes/:id                # Update meme
+DELETE /api/memes/:id                # Delete meme
 ```
 
 ### Occurrences
-
-```bash
-# Log an occurrence
-POST /api/occurrences
-{
-  "memeKey": "lets-go",
-  "sourceType": "chat",
-  "variantText": "LETS GOOO 🚀",
-  "communityId": "general",
-  "metaJson": {
-    "authorId": "user123",
-    "reactions": 5
-  }
-}
-
-# Bulk log occurrences
-POST /api/occurrences/bulk
-{
-  "occurrences": [...]
-}
-
-# Get occurrences (with filtering)
-GET /api/occurrences?memeId=xxx&communityId=general&sourceType=chat
+```http
+POST   /api/occurrences              # Log occurrence
+POST   /api/occurrences/bulk         # Bulk log
+GET    /api/occurrences              # List with filters
+GET    /api/occurrences/:id          # Get by ID
 ```
 
-### Metrics
-
-```bash
-# Real-time metrics
-GET /api/metrics/realtime/:memeId
-
-# Metric snapshots
-GET /api/metrics/snapshots?memeId=xxx&limit=30
-
-# Latest snapshot
-GET /api/metrics/latest/:memeId
-
-# Trending memes
-GET /api/metrics/trending?hours=24&limit=10
+### Analytics
+```http
+GET    /api/analytics/realtime/:memeId      # Real-time metrics
+GET    /api/analytics/snapshots              # Historical metrics
+GET    /api/analytics/latest/:memeId         # Latest snapshot
+GET    /api/analytics/trending               # Trending memes
 ```
 
-## 🔄 Metrics Computation
-
-Run metrics computation jobs:
-
-```bash
-# One-time computation
-npm run metrics:compute
-
-# Start cron job (runs on interval)
-tsx src/jobs/cron.ts
+### Collections
+```http
+POST   /api/collections              # Create collection
+GET    /api/collections              # List collections
+GET    /api/collections/:id          # Get by ID
+POST   /api/collections/:id/memes    # Add meme to collection
+DELETE /api/collections/:id/memes/:memeId  # Remove meme
 ```
 
-**Computed Metrics:**
-- Total occurrences
-- Active members (distinct users)
-- Diversity score (variant richness)
-- Community spread
-- Source type breakdown
-- Growth rate (vs. previous snapshot)
+### Tags
+```http
+POST   /api/tags                     # Create tag
+GET    /api/tags                     # List tags
+POST   /api/tags/assign              # Assign tag to meme
+DELETE /api/tags/assign              # Unassign tag
+```
+
+### Relationships
+```http
+POST   /api/relationships            # Create relationship
+GET    /api/relationships            # List relationships
+GET    /api/relationships/tree/:memeId  # Evolution tree
+```
+
+### Users
+```http
+POST   /api/users                    # Create user profile
+GET    /api/users                    # List users
+GET    /api/users/:id/activity       # User activity
+GET    /api/users/:id/favorites      # User's favorite memes
+```
+
+Complete API documentation: `API.md`
+
+## 🛠️ CLI Tool
+
+```bash
+# Show help
+npm run cli help
+
+# List all memes
+npm run cli list-memes
+
+# Show database stats
+npm run cli stats
+
+# Compute metrics
+npm run cli compute-metrics
+
+# Show trending memes
+npm run cli trending
+
+# List collections and tags
+npm run cli list-collections
+npm run cli list-tags
+```
 
 ## 🧪 Testing
 
 ```bash
-# Run tests
+# Run all tests
 npm test
+
+# Watch mode
+npm run test:watch
 
 # With coverage
 npm run test:coverage
 
-# Watch mode
-npm test -- --watch
+# Type checking
+npm run typecheck
+
+# Lint
+npm run lint
+
+# Full check (types + lint + format + tests)
+npm run check
 ```
 
-## 🎨 Web UI Features
+Test suite includes:
+- ✅ API integration tests
+- ✅ Metrics computation tests
+- ✅ Event system tests
+- ✅ Adapter tests
+- ✅ Collection & relationship tests
 
-### Dashboard (`/`)
-- Grid view of all tracked memes
-- Quick stats: occurrences, snapshots
-- Tracking duration
+## 📊 Demo Scenarios
 
-### Meme Detail Page (`/meme/:key`)
-- Real-time metrics cards
-- Historical trends chart (Line graph)
-- Recent occurrences timeline
-- Variant diversity visualization
-- Community distribution
+The seed script includes 4 realistic scenarios:
 
-## 🔧 Development Scripts
+### 1. Viral Meme (gm)
+- **200 occurrences** with high diversity
+- Multiple users, communities, variants
+- Represents successful organic adoption
 
-```bash
-# Backend
-npm run dev           # Start dev server with hot reload
-npm run build         # Build TypeScript
-npm start             # Start production server
-npm run db:generate   # Generate Prisma client
-npm run db:migrate    # Run migrations
-npm run db:push       # Push schema to DB
-npm run db:seed       # Seed sample data
-npm run db:studio     # Open Prisma Studio
-npm test              # Run tests
-npm run lint          # Lint code
-npm run format        # Format code
+### 2. Echo Chamber (few)
+- **80 occurrences** with low diversity
+- Single power user dominates
+- Shows insular usage pattern
 
-# Frontend
-cd web
-npm run dev           # Start Next.js dev server
-npm run build         # Build for production
-npm start             # Start production server
+### 3. Organic Evolution (lets-go → lfg)
+- Phase 1: "let's go" dominates (days 0-30)
+- Phase 2: "lfg" emerges and grows (days 30-90)
+- Demonstrates natural meme evolution
+
+### 4. Failed Campaign (touch-grass)
+- Burst of activity during campaign period
+- Rapid fade-out after campaign ends
+- Shows artificial vs. organic patterns
+
+## 🔌 Extensibility & Integration
+
+### Event System
+
+Subscribe to domain events:
+
+```typescript
+import { eventBus } from './lib/events';
+
+eventBus.on('meme.created', async (event) => {
+  console.log('New meme:', event.data);
+});
+
+eventBus.on('occurrence.logged', async (event) => {
+  // Send to analytics platform
+});
 ```
+
+### Notification Adapter
+
+```typescript
+import { setNotificationAdapter, WebhookNotificationAdapter } from './lib/adapters/notification.adapter';
+
+setNotificationAdapter(
+  new WebhookNotificationAdapter('https://hooks.slack.com/...')
+);
+```
+
+### Export Adapter
+
+```typescript
+import { setExportAdapter, CloudStorageExportAdapter } from './lib/adapters/export.adapter';
+
+setExportAdapter(
+  new CloudStorageExportAdapter('my-bucket', 'https://storage.example.com')
+);
+```
+
+### External Source Adapter
+
+```typescript
+import { registerSourceAdapter, DiscordSourceAdapter } from './lib/adapters/external-source.adapter';
+
+registerSourceAdapter('discord', new DiscordSourceAdapter(DISCORD_TOKEN));
+```
+
+See `docs/INTEGRATION_RECIPES.md` for Discord, Slack, webhooks, and more.
+
+## 💡 How This Informs Branding & Content Strategy
+
+### 1. Identify Authentic Voice
+Track which phrases organically spread vs. forced campaigns. High diversity scores indicate genuine adoption, not echo chambers.
+
+**Example**: If "ship it" has 0.7 diversity score, members are creatively adapting it ("shipped it yesterday", "time to ship", "shipping now"). This signals authentic cultural integration.
+
+### 2. Timing & Momentum
+Monitor fade-out patterns to refresh messaging before it goes stale. Growth rate metrics show when to double down vs. pivot.
+
+**Example**: If occurrences plateau after 30 days, introduce a fresh variant or retire the phrase before it becomes cringe.
+
+### 3. Community Segmentation
+Track which memes resonate in which communities. `communityId` clustering reveals subcultural dynamics.
+
+**Example**: "based" might thrive in #random but fall flat in #announcements, informing channel-specific content strategies.
+
+### 4. Content Calendar Optimization
+Use trending metrics to schedule content around peak engagement windows.
+
+**Example**: If "GM" spikes at 9 AM, schedule important announcements then when attention is highest.
+
+### 5. A/B Test Cultural Fit
+Seed multiple phrase variants and let the community select winners through usage.
+
+**Example**: Test "let's go" vs. "LFG" vs. "ship it" for launch announcements. Track which naturally propagates.
+
+### 6. Member Engagement Signals
+`activeMembersCount` shows who's participating in culture creation. Low member count with high occurrences = few power users dominating.
+
+**Example**: 200 occurrences from 5 users = insular. 200 from 80 users = healthy distributed culture.
+
+### 7. Brand Evolution Tracking
+Watch how your official messaging mutates in the wild. Variants reveal how members truly perceive your brand.
+
+**Example**: Official phrase "We're building the future" becomes "building szn" in chat. This casual variant might be more authentic for social media.
+
+### 8. Crisis Detection
+Sudden spikes in negative meme adoption signal community discontent before it becomes explicit.
+
+**Example**: If "touch grass" usage triples, members might be subtly suggesting you're too online/out of touch.
+
+## 📖 Documentation
+
+- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** - System design, data flow, scaling
+- **[PHASE3_OVERVIEW.md](docs/PHASE3_OVERVIEW.md)** - Phase 3 implementation plan
+- **[INTEGRATION_RECIPES.md](docs/INTEGRATION_RECIPES.md)** - Discord, Slack, webhooks, exports
+- **[API.md](API.md)** - Complete API reference
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - Contributing guidelines
 
 ## 🐳 Docker Deployment
 
 ### Development
-
 ```bash
 docker-compose up
 ```
 
 ### Production
-
 ```bash
 docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
-## 💡 How This Informs Branding & Content Strategy
+## 🔐 Security
 
-### 1. **Identify Authentic Voice**
+**Current state (Development):**
+- ⚠️ No authentication/authorization
+- ⚠️ CORS allow all origins
+- ⚠️ No rate limiting
 
-Track which phrases organically spread vs. forced campaigns. High diversity scores indicate genuine adoption, not echo chambers.
+**Production recommendations:**
+1. Implement API keys or JWT authentication
+2. Configure CORS for specific origins
+3. Add rate limiting (per-user/per-IP)
+4. Enable HTTPS with proper certificates
+5. Use environment variables for secrets
+6. Implement audit logging
 
-**Example**: If "ship it" has 0.7 diversity score, members are creatively adapting it (e.g., "shipped it yesterday", "time to ship", "shipping now"). This signals authentic cultural integration.
+See `docs/ARCHITECTURE.md#security-considerations` for details.
 
-### 2. **Timing & Momentum**
+## 🚀 Performance
 
-Monitor fade-out patterns to refresh messaging before it goes stale. Growth rate metrics show when to double down vs. pivot.
+**Database:**
+- Strategically indexed on all query patterns
+- JSONB for flexible metadata
+- Efficient pagination and filtering
 
-**Example**: If occurrences plateau after 30 days, introduce a fresh variant or retire the phrase before it becomes cringe.
+**API:**
+- Request/response logging with timing
+- Metrics instrumentation
+- Error tracking
 
-### 3. **Community Segmentation**
+**Scaling:**
+- Stateless API (horizontal scaling ready)
+- Background job separation
+- Connection pooling
 
-Track which memes resonate in which communities. `communityId` clustering reveals subcultural dynamics.
-
-**Example**: "based" might thrive in #random but fall flat in #announcements, informing channel-specific content strategies.
-
-### 4. **Content Calendar Optimization**
-
-Use trending metrics (`/api/metrics/trending`) to schedule content around peak engagement windows.
-
-**Example**: If "GM" spikes at 9 AM, schedule important announcements then when attention is highest.
-
-### 5. **A/B Test Cultural Fit**
-
-Seed multiple phrase variants and let the community select winners through usage.
-
-**Example**: Test "let's go" vs. "LFG" vs. "ship it" for launch announcements. Track which naturally propagates.
-
-### 6. **Member Engagement Signals**
-
-`activeMembersCount` shows who's participating in culture creation. Low member count with high occurrences = few power users dominating.
-
-**Example**: 200 occurrences from 5 users = insular. 200 from 80 users = healthy distributed culture.
-
-### 7. **Brand Evolution Tracking**
-
-Watch how your official messaging mutates in the wild. Variants reveal how members truly perceive your brand.
-
-**Example**: Official phrase "We're building the future" becomes "building szn" in chat. This casual variant might be more authentic for social media.
-
-### 8. **Crisis Detection**
-
-Sudden spikes in negative meme adoption (e.g., "wen refund") signal community discontent before it becomes explicit.
-
-**Example**: If "touch grass" usage triples, members might be subtly suggesting you're too online/out of touch.
+See `docs/ARCHITECTURE.md#performance-considerations` for optimization strategies.
 
 ## 🔮 Future Enhancements
 
-- **Semantic clustering**: Group similar memes automatically
-- **Sentiment analysis**: Track emotional valence of variants
-- **Cross-community network analysis**: Map meme migration between channels
-- **Predictive modeling**: Forecast which new phrases will go viral
-- **Integration hooks**: Slack, Discord, Telegram bots for automatic logging
-- **NLP-powered detection**: Auto-discover emerging memes from chat logs
+**Phase 4 Roadmap:**
+- **AI/ML Integration**
+  - Sentiment analysis
+  - Auto-tagging with NLP
+  - Meme virality prediction
+  - Anomaly detection
 
-## 📄 License
+- **Real-time Features**
+  - WebSocket support
+  - Live dashboard updates
+  - Real-time notifications
 
-MIT
+- **Advanced Analytics**
+  - Network graphs (user influence maps)
+  - Cross-community analysis
+  - Predictive modeling
+  - Cohort analysis
+
+- **Integrations**
+  - Native Discord/Slack bots
+  - Zapier webhooks
+  - GraphQL API layer
+  - Mobile apps (React Native)
+
+- **Collaboration**
+  - User roles & permissions
+  - Team workspaces
+  - Shared dashboards
+  - Commenting & annotations
 
 ## 🤝 Contributing
 
 Pull requests welcome! This is a lab for community analytics—let's experiment together.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## 📄 License
+
+MIT
+
+## 🙏 Acknowledgments
+
+Built with ❤️ for communities that care about their culture.
+
+Special thanks to all contributors and the open-source community.
+
 ---
 
-**Built with ❤️ for communities that care about their culture.**
+**Need help?** Open an issue or check the [documentation](docs/).
+
+**Want to integrate?** See [integration recipes](docs/INTEGRATION_RECIPES.md).
+
+**Curious about the architecture?** Read the [architecture docs](docs/ARCHITECTURE.md).
