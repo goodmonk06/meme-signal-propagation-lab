@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: memelab-postgres
+    environment:
+      POSTGRES_USER: memelab
+      POSTGRES_PASSWORD: memelab
+      POSTGRES_DB: memelab
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memelab"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: memelab-app
+    environment:
+      DATABASE_URL: postgresql://memelab:memelab@postgres:5432/memelab?schema=public
+      PORT: 3000
+      HOST: 0.0.0.0
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+      - ./prisma:/app/prisma
+    command: sh -c "npm run db:push && npm run dev"
+
+volumes:
+  postgres_data:

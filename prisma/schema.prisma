@@ -1,0 +1,64 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Represents a tracked meme concept
+model MemeDefinition {
+  id                  String               @id @default(cuid())
+  key                 String               @unique // URL-friendly key
+  phrase              String               // Core phrase or concept
+  descriptionMarkdown String?              // Rich description
+  seedTs              DateTime             @default(now()) // When we started tracking it
+  metaJson            Json?                // Additional metadata
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  occurrences         MemeOccurrence[]
+  metrics             MemeMetricSnapshot[]
+
+  @@index([key])
+  @@index([seedTs])
+}
+
+// Each time a meme appears in the wild
+model MemeOccurrence {
+  id          String   @id @default(cuid())
+  memeId      String
+  communityId String?  // Optional: which community/channel
+  sourceType  String   // 'chat' | 'post' | 'video' | 'other'
+  sourceRef   String?  // URL or reference to the source
+  ts          DateTime @default(now()) // When it occurred
+  variantText String   // The actual text variant used
+  metaJson    Json?    // Additional context (author, reactions, etc.)
+  createdAt   DateTime @default(now())
+
+  meme        MemeDefinition @relation(fields: [memeId], references: [id], onDelete: Cascade)
+
+  @@index([memeId, ts])
+  @@index([communityId, ts])
+  @@index([sourceType])
+}
+
+// Periodic snapshots of meme metrics
+model MemeMetricSnapshot {
+  id                  String   @id @default(cuid())
+  memeId              String
+  takenAt             DateTime @default(now()) // When snapshot was computed
+  totalOccurrences    Int      // Total count at this point
+  activeMembersCount  Int      // Distinct users/members using it
+  diversityScore      Float    // How varied the usage is (0-1)
+  metaJson            Json?    // Additional computed metrics
+  createdAt           DateTime @default(now())
+
+  meme                MemeDefinition @relation(fields: [memeId], references: [id], onDelete: Cascade)
+
+  @@index([memeId, takenAt])
+  @@index([takenAt])
+}
